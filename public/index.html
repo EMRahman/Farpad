@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#14161a" />
+    <meta name="referrer" content="no-referrer" />
+    <!--
+      Everything, the relay included, comes from this site's own address.
+      No third-party scripts, fonts or analytics: the fewer parties that can
+      change what runs on this page, the fewer can read what you type in it.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <meta
+      name="description"
+      content="A private, temporary space for two people: chat, a shared sketch board and a shared text box. Open by link or QR code. End-to-end encrypted, no accounts, nothing kept."
+    />
+    <title>Farpad — a private pad for two</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔏</text></svg>"
+    />
+  </head>
+  <body>
+    <noscript><p class="noscript">Farpad needs JavaScript: all the encryption happens on your device.</p></noscript>
+
+    <!-- ------------------------------------------------------------ home -->
+    <main id="home" class="screen narrow" hidden>
+      <header class="hero">
+        <div class="mark" aria-hidden="true">🔏</div>
+        <h1>Farpad</h1>
+        <p class="lede">
+          A private, temporary pad for two people: <strong>chat</strong>, a
+          <strong>sketch board</strong> and a <strong>shared text box</strong>.
+          Send a link or show a QR code. No accounts, end-to-end encrypted,
+          and nothing is kept once you both close it.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>Start a pad</h2>
+        <label class="field">
+          <span>Your name <em>(shown to the other person)</em></span>
+          <input id="hostName" type="text" maxlength="24" autocomplete="nickname" placeholder="e.g. Sam" />
+        </label>
+        <button id="startBtn" class="btn primary wide" type="button">Start a pad</button>
+        <p id="quota" class="hint" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <h2>Got a link?</h2>
+        <p class="hint">Open it, scan its QR code with your camera, or paste it here.</p>
+        <div class="row">
+          <input id="pasteLink" type="text" inputmode="url" autocomplete="off" placeholder="https://…#join=…" aria-label="Invite link" />
+          <button id="openLinkBtn" class="btn" type="button">Open</button>
+        </div>
+      </section>
+
+      <section class="card plain">
+        <h2>Good for</h2>
+        <ul class="uses">
+          <li><strong>Handing over a password or key</strong> while on a call: send it as a <em>secret</em>, compare the safety code, and it is gone a minute after they read it. Nothing left in email or Slack history.</li>
+          <li><strong>Moving text between your own devices</strong>: show the QR code on your laptop, scan it with your phone, paste across.</li>
+          <li><strong>Talking to someone you just met</strong> without swapping phone numbers or agreeing on an app.</li>
+          <li><strong>Explaining with a sketch</strong>: directions, a diagram, a layout, tech support for a relative.</li>
+          <li><strong>Working on a snippet together</strong> with someone outside your workspace.</li>
+          <li><strong>A stand-by channel</strong> when your usual chat service is down.</li>
+        </ul>
+        <p class="safety-line">
+          It is much safer than pasting secrets into email or chat apps that keep them, and <strong>less safe than Signal</strong>.
+          <a href="security.html">How safe is Farpad, honestly?</a>
+        </p>
+      </section>
+
+      <details class="card plain owner">
+        <summary>Running your own copy?</summary>
+        <p class="hint">
+          Enter your relay's owner key to start pads on a private copy, or to skip the daily limit on a public one.
+          It is kept on this device only and is never put in an invite.
+        </p>
+        <div class="row">
+          <input id="ownerKey" type="password" autocomplete="off" placeholder="Owner key" aria-label="Owner key" />
+          <button id="ownerSaveBtn" class="btn" type="button">Save</button>
+        </div>
+      </details>
+
+      <footer class="foot">
+        <a href="security.html">Security</a> ·
+        <a href="https://github.com/EMRahman/Farpad">Source</a> ·
+        <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/EMRahman/Farpad">Host your own copy</a>
+      </footer>
+    </main>
+
+    <!-- ---------------------------------------------------------- invite -->
+    <main id="invite" class="screen narrow" hidden>
+      <h1 class="screen-title">Invite one person</h1>
+      <div id="qr" class="qr"></div>
+      <div class="row">
+        <input id="inviteLink" type="text" readonly aria-label="Invite link" />
+        <button id="copyLinkBtn" class="btn" type="button">Copy</button>
+      </div>
+      <div class="row center">
+        <button id="shareLinkBtn" class="btn" type="button" hidden>Share…</button>
+        <button id="openPadBtn" class="btn primary" type="button">Open the pad</button>
+      </div>
+      <p class="waiting" id="inviteStatus" aria-live="polite">Waiting for them to open it…</p>
+      <div class="advice">
+        <p><strong>This link is the key.</strong> Whoever opens it first takes the other seat, so send it only to them, ideally by a route you trust.</p>
+        <p>Once they are in, you will both see a <strong>safety code</strong> of five pictures. Compare it over a call or in person; if it matches, nobody else is listening.</p>
+      </div>
+      <button id="cancelInviteBtn" class="btn ghost" type="button">Cancel</button>
+    </main>
+
+    <!-- ------------------------------------------------------------ join -->
+    <main id="join" class="screen narrow" hidden>
+      <div class="mark" aria-hidden="true">🔏</div>
+      <h1 class="screen-title" id="joinTitle">You're invited to a Farpad</h1>
+      <p class="hint">A private, temporary pad for two: chat, sketch and text, end-to-end encrypted.</p>
+      <label class="field">
+        <span>Your name <em>(shown to them)</em></span>
+        <input id="guestName" type="text" maxlength="24" autocomplete="nickname" placeholder="e.g. Alex" />
+      </label>
+      <button id="joinBtn" class="btn primary wide" type="button">Join</button>
+      <button id="declineBtn" class="btn ghost" type="button">Not now</button>
+      <p class="hint small"><a href="security.html" target="_blank" rel="noopener">How safe is this?</a></p>
+    </main>
+
+    <!-- ------------------------------------------------------------- end -->
+    <main id="ended" class="screen narrow" hidden>
+      <div class="mark" aria-hidden="true">🔏</div>
+      <h1 class="screen-title" id="endedTitle">This pad has ended</h1>
+      <p id="endedText" class="hint"></p>
+      <button id="homeBtn" class="btn primary wide" type="button">Start or open another</button>
+    </main>
+
+    <!-- ------------------------------------------------------------- pad -->
+    <main id="pad" class="screen pad" hidden>
+      <header class="padbar">
+        <button id="leaveBtn" class="btn ghost small" type="button" title="Leave and wipe this pad">Leave</button>
+        <div class="who">
+          <span id="peerDot" class="dot" aria-hidden="true"></span>
+          <span id="peerName" class="peer">Waiting…</span>
+          <span id="syncState" class="sync"></span>
+        </div>
+        <button id="codeBtn" class="code-chip" type="button" aria-controls="verify" aria-expanded="false">
+          <span id="codeChip">Not connected</span>
+        </button>
+      </header>
+
+      <section id="verify" class="verify" hidden aria-labelledby="verifyTitle">
+        <h2 id="verifyTitle">Compare the safety code</h2>
+        <p id="codeBig" class="code-big" aria-live="polite"></p>
+        <p id="codeWords" class="code-words"></p>
+        <p class="hint">
+          Read the five pictures to each other on a call, or show your screens side by side.
+          If they match, your messages go only to each other, even if someone else saw the invite link.
+          If they don't, someone is in the middle: leave and start again by another route.
+        </p>
+        <div class="row center">
+          <button id="matchBtn" class="btn primary" type="button">They match</button>
+          <button id="mismatchBtn" class="btn danger" type="button">They don't match</button>
+          <button id="laterBtn" class="btn ghost" type="button">Later</button>
+        </div>
+      </section>
+
+      <div id="banner" class="banner" hidden role="status"></div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab chat-tab" role="tab" data-tab="chat" type="button" aria-selected="true">Chat <span id="unread" class="badge" hidden></span></button>
+        <button class="tab" role="tab" data-tab="sketch" type="button" aria-selected="false">Sketch</button>
+        <button class="tab" role="tab" data-tab="text" type="button" aria-selected="false">Text</button>
+      </nav>
+
+      <div class="panes">
+        <section id="chatPane" class="pane chat" data-pane="chat">
+          <ol id="messages" class="messages" aria-live="polite"></ol>
+          <form id="chatForm" class="composer" autocomplete="off">
+            <button id="secretBtn" class="btn icon" type="button" title="Send a secret: hidden until they tap, then deleted" aria-label="Send a secret">🔒</button>
+            <textarea id="chatInput" rows="1" placeholder="Message" aria-label="Message"></textarea>
+            <button class="btn primary" type="submit">Send</button>
+          </form>
+          <form id="secretForm" class="secret-composer" autocomplete="off" hidden>
+            <p class="secret-head"><strong>🔒 Send a secret</strong></p>
+            <textarea id="secretInput" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Password, key, recovery code…" aria-label="Secret"></textarea>
+            <p class="hint small">
+              Hidden until they tap it, deleted from both screens a minute after they open it,
+              never added to the chat history and never stored. Compare the safety code first.
+            </p>
+            <div class="row">
+              <button id="secretCancel" class="btn ghost" type="button">Cancel</button>
+              <button class="btn primary" type="submit">Send secret</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="sketchPane" class="pane sketch" data-pane="sketch" hidden>
+          <div class="toolbar" id="sketchTools">
+            <div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div>
+            <div class="widths" id="widths" role="radiogroup" aria-label="Pen size"></div>
+            <button id="eraserBtn" class="btn small" type="button" aria-pressed="false">Eraser</button>
+            <button id="undoBtn" class="btn small" type="button">Undo</button>
+            <button id="clearBtn" class="btn small danger-ghost" type="button">Clear</button>
+            <button id="saveImgBtn" class="btn small" type="button">Save image</button>
+          </div>
+          <div class="board-wrap" id="boardWrap">
+            <canvas id="board" aria-label="Shared sketch board"></canvas>
+          </div>
+        </section>
+
+        <section id="textPane" class="pane text" data-pane="text" hidden>
+          <div class="toolbar">
+            <button id="copyTextBtn" class="btn small" type="button">Copy all</button>
+            <label class="toggle"><input id="wrapToggle" type="checkbox" checked /> Wrap lines</label>
+            <span id="textCount" class="hint small"></span>
+          </div>
+          <textarea id="sharedText" class="shared-text" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Shared text: both of you can type here at once. Good for code, notes, a list…" aria-label="Shared text"></textarea>
+        </section>
+      </div>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="js/vendor/qrcode.js"></script>
+    <script src="js/vendor/yjs.js"></script>
+    <script src="js/padcrypto.js"></script>
+    <script src="js/session.js"></script>
+    <script src="js/padrules.js"></script>
+    <script src="js/relayclient.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

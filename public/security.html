@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="description" content="What Farpad protects, what it does not, and why it is weaker than Signal." />
+    <title>How safe is Farpad, honestly?</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/doc.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔏</text></svg>" />
+  </head>
+  <body>
+    <main class="doc">
+      <p><a href="./">← Farpad</a></p>
+      <h1>How safe is Farpad, honestly?</h1>
+
+      <p class="lede">
+        Farpad is a quick way for two people with no app in common to share messages, a sketch, some text,
+        or a password. It is <strong>much safer than pasting things into email, SMS or a chat service that
+        keeps them</strong>. It is <strong>less safe than Signal</strong>, and this page explains exactly why,
+        so you can choose.
+      </p>
+
+      <h2>The short version</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Email, Slack, SMS</th><th>Farpad</th><th>Signal</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>The service can read your messages</td><td class="bad">Yes</td><td class="good">No</td><td class="good">No</td></tr>
+            <tr><td>Messages are kept after you're done</td><td class="bad">Yes, often for years</td><td class="good">No: memory only</td><td class="mid">On your phones, until deleted</td></tr>
+            <tr><td>Needs an account or phone number</td><td class="mid">Yes</td><td class="good">No</td><td class="mid">Yes</td></tr>
+            <tr><td>Code you run is checked before it reaches you</td><td class="mid">Varies</td><td class="bad">No: fresh from the server each visit</td><td class="good">Signed app releases</td></tr>
+            <tr><td>Knows it's the same person as last time</td><td class="mid">By account</td><td class="bad">No: every pad starts from zero</td><td class="good">Safety numbers that persist</td></tr>
+            <tr><td>Hides who talks to whom from the server</td><td class="bad">No</td><td class="bad">No: the relay sees both IP addresses</td><td class="good">Largely (sealed sender)</td></tr>
+            <tr><td>Protected against future quantum computers</td><td class="bad">No</td><td class="bad">No</td><td class="good">Yes, in its key exchange</td></tr>
+            <tr><td>Independently audited</td><td class="mid">Varies</td><td class="bad">No</td><td class="good">Yes, many times</td></tr>
+            <tr><td>Works when the other person is offline</td><td class="good">Yes</td><td class="bad">No: both must be online</td><td class="good">Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>What protects you</h2>
+      <ol>
+        <li>
+          <strong>The link carries a secret the server never sees.</strong> An invite looks like
+          <code>…/#join=Xy3…</code>. Browsers never send the part after <code>#</code> to any server, so the
+          site gets only a room number made from that secret, never the secret itself. The page wipes it from the address bar
+          as soon as it has read it.
+        </li>
+        <li>
+          <strong>Every time the two devices meet, they make fresh keys.</strong> Each makes a new key pair
+          (ECDH on P-256), and they agree an encryption key from the two. The private halves stay in the page's memory
+          and are gone when it closes. So even someone who recorded all the traffic and later finds the invite link
+          cannot decrypt it: the link alone was never enough.
+        </li>
+        <li>
+          <strong>The safety code shows whether anyone is in the middle.</strong> Both screens show five pictures
+          (for example 🦊 🌵 🚲 🎈 🔑) worked out from the keys. If someone had intercepted the connection, the
+          two screens would show different pictures. The device that joins commits to its key before it sees the other's,
+          so an attacker can't keep trying keys until the codes happen to match: they get one guess in about a billion.
+          <em>This only helps if you compare the codes</em>, over a voice call or in person, not over the same channel
+          you sent the link through.
+        </li>
+        <li>
+          <strong>Everything is encrypted and checked.</strong> Messages, strokes and text are sealed with
+          AES-256-GCM, a separate key for each direction, and numbered so they can't be replayed or reordered.
+          Anything changed in transit is rejected.
+        </li>
+        <li>
+          <strong>Sizes are blurred.</strong> Every message is padded to one of a few fixed sizes before it is
+          encrypted, so the relay can't tell an 8-character password from a 30-character one.
+        </li>
+        <li>
+          <strong>Nothing is stored.</strong> The pad lives in the two browser tabs. The relay keeps a little
+          bookkeeping for a day (two hashed seat tokens and a message count) and never the content. Close
+          both tabs and the pad is gone; there is no history to recover, for you or for anyone else.
+        </li>
+        <li>
+          <strong>Secrets disappear.</strong> A message sent as a <em>secret</em> stays hidden until tapped,
+          is deleted from both screens a minute after it is opened, and never joins the chat history.
+          It is only ever sent live: if the other person isn't connected, it isn't sent.
+        </li>
+      </ol>
+
+      <h2>Why it's weaker than Signal</h2>
+      <ol>
+        <li>
+          <strong>The code arrives fresh from the server every time.</strong> This is the biggest difference, and it
+          applies to every encrypted web app. Signal ships signed app builds through app stores, and its Android app
+          can be rebuilt from source and checked byte for byte. Farpad's page, including the code that does the encryption,
+          is downloaded each time you open it. Whoever controls the server could serve a modified page that quietly
+          sends your keys or messages elsewhere, possibly to just one visitor, and you would be very unlikely to
+          notice. That includes the person running the site, anyone who takes over their Cloudflare or GitHub account, and
+          Cloudflare itself. The end-to-end encryption protects you from a relay that only <em>watches</em>; it can't
+          protect you from one that changes the code. Running
+          <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/EMRahman/Farpad">your own copy</a>
+          moves that trust to you.
+        </li>
+        <li>
+          <strong>No lasting identity.</strong> Signal remembers each contact's identity key, so once you've
+          verified someone, you know it's still them months later and are warned if that changes.
+          Farpad has no accounts and no memory: every pad starts from zero, and the only proof of who is on the other end is
+          how the link travelled and whether you compared the safety code.
+        </li>
+        <li>
+          <strong>The link is the invitation.</strong> Whoever opens it first takes the second seat. If the link
+          leaks (a shared screen, a forwarded email, a work chat that logs everything), someone else can get in
+          first. You would notice, because your friend would be turned away and the safety code would not
+          match on a call, but only if you check.
+        </li>
+        <li>
+          <strong>The relay sees who and when.</strong> Signal goes to some lengths to hide who is talking to whom.
+          Farpad's relay runs on Cloudflare and sees both people's IP addresses, when they connect, roughly how
+          much they send and when. It can't see what they send. Anyone who can watch the relay (its owner,
+          Cloudflare, or someone with a legal order to either) learns that two addresses shared a pad.
+        </li>
+        <li>
+          <strong>A browser tab is a weaker sandbox than an app.</strong> Browser extensions with permission to
+          "read and change data on all websites" can read everything on the page, including secrets as you type
+          them. So can anyone watching your screen or a screen recording. Copying a secret puts it on your clipboard,
+          and many systems keep a clipboard history.
+        </li>
+        <li>
+          <strong>Simpler, newer, unaudited cryptography.</strong> Signal's protocol re-keys with every
+          message (the "double ratchet"), so even a key stolen in the middle of a conversation stops working
+          soon after. It has been formally analysed and audited many times, and has added protection against
+          future quantum computers. Farpad uses one key pair per meeting, on standard
+          browser cryptography with no ratchet and no post-quantum protection. Someone who records traffic today and
+          one day has a large quantum computer could decrypt it. Farpad was written recently, with AI
+          help, and nobody independent has reviewed it.
+        </li>
+      </ol>
+
+      <h2>How reliable is it?</h2>
+      <ul>
+        <li>
+          <strong>Both of you must be online.</strong> Nothing waits on a server for later. If the other person
+          is offline, chat, strokes and text catch up when they return, as long as at least one of you kept the page open.
+          Secrets are never queued.
+        </li>
+        <li>
+          <strong>Close both tabs and it's gone.</strong> That is the point, but it means there is no backup.
+          Copy out anything you want to keep, or use <em>Save image</em> for the sketch.
+        </li>
+        <li>
+          <strong>It depends on Cloudflare and the internet.</strong> It is a reasonable stand-by when Slack,
+          Teams or WhatsApp is down, but if Cloudflare has an outage, or a network blocks
+          <code>workers.dev</code>, Farpad is down too. It is not a censorship-resistant tool.
+        </li>
+        <li>
+          <strong>It is free, so it has limits.</strong> The public site allows a set number of new pads a day
+          and caps how many messages each pad sends, to stay within Cloudflare's free plan. When the day's
+          allowance is used, new pads wait until midnight UTC. Your own copy has its own allowance.
+        </li>
+        <li>
+          <strong>Phones drop connections</strong> when the screen locks or the network changes. Farpad
+          reconnects by itself, and if your phone reloads the page you may see a new safety code to compare.
+        </li>
+      </ul>
+
+      <h2>Good uses</h2>
+      <ul>
+        <li>Handing a password, API key, Wi-Fi key or recovery code to someone you're on a call with.</li>
+        <li>Moving text between your own phone and laptop without signing in to anything.</li>
+        <li>Chatting with someone you just met without giving out your number.</li>
+        <li>Sketching directions, a diagram or a layout together; tech support for family.</li>
+        <li>Working on a snippet of code or a list with someone outside your workspace.</li>
+        <li>A stand-by channel while your usual chat service is down.</li>
+      </ul>
+
+      <h2>Please don't rely on it for</h2>
+      <ul>
+        <li>Anything where being found out could put you or someone else in danger (journalists' sources, activists, abuse situations). Use Signal.</li>
+        <li>Long-running conversations with the same person. An app with lasting identity, like Signal, is safer and more convenient.</li>
+        <li>Situations where you need a record of what was said.</li>
+      </ul>
+
+      <h2>Using it as safely as possible</h2>
+      <ol>
+        <li>Send the link by a route only the other person sees, or show the QR code in person.</li>
+        <li>Compare the five-picture safety code on a voice call, or side by side, before sending anything sensitive.
+          If the code changes later (a reload or reconnect), compare it again.</li>
+        <li>Use <em>secret</em> for passwords and keys, and change any password you shared once it's no longer needed.</li>
+        <li>Use a browser profile without extensions you don't trust, and don't share your screen while revealing a secret.</li>
+        <li>For the highest trust, run your own copy, so that you are the one serving the code.</li>
+      </ol>
+
+      <h2>For the technically curious</h2>
+      <ul>
+        <li>Invite secret: 128 random bits. HKDF-SHA-256 derives the room id, a "link key" (AES-256-GCM) that seals the handshake, and a salt for the session keys.</li>
+        <li>Handshake: the guest sends <code>SHA-256(guest public key)</code>, the host sends its public key, the guest reveals its key, and the host checks it against the hash. All of this is sealed with the link key, so the relay sees no public keys.</li>
+        <li>Session keys: HKDF over the ECDH (P-256) shared secret, salted by the link, with both public keys in the context. One AES-256-GCM key per direction, plus a 30-bit safety code and a session id.</li>
+        <li>Messages: <code>{ n, body }</code> padded to 256 B, 1 KB, 4 KB, 16 KB or 46 KB, sealed with a random 96-bit nonce. Strictly increasing <code>n</code> per direction.</li>
+        <li>Shared document: <a href="https://yjs.dev">Yjs</a>. Updates travel as sealed messages; the relay can't tell typing from drawing from chat.</li>
+        <li>Everything is in <a href="https://github.com/EMRahman/Farpad">the source</a>: <code>public/js/padcrypto.js</code> and <code>public/js/session.js</code> hold all of the cryptography, and <code>test/session.test.js</code> attacks it with a hostile relay and someone in the middle.</li>
+      </ul>
+
+      <p class="foot"><a href="./">Back to Farpad</a></p>
+    </main>
+  </body>
+</html>
