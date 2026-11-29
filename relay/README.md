@@ -23,7 +23,7 @@ starts out private.
 | `PUBLIC_HOSTING` | variable | `true` lets anyone start pads, within the limits below. Off unless set. |
 | `DAILY_ROOM_LIMIT` | variable | With public hosting, new pads per UTC day. Default `50`; `0` pauses new pads. |
 | `HOURLY_ROOMS_PER_NETWORK` | variable | With public hosting, new pads one network may start per hour. Default `10`. |
-| `ALLOWED_ORIGINS` | variable | Other web addresses allowed to use this relay, comma-separated. The Worker's own address is always allowed. |
+| `ALLOWED_ORIGINS` | variable | Other web addresses allowed to use this relay, comma-separated, e.g. `https://emrahman.github.io` for the GitHub Pages copy. The Worker's own address is always allowed. |
 
 ## What it does and does not do
 

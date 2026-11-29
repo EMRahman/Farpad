@@ -22,7 +22,9 @@
   var R = window.PadRules;
   var Y = window.Y;
 
-  var RELAY = location.origin;
+  // The relay is this site, unless the page names another one (as the GitHub
+  // Pages copy does, since GitHub can only serve the static files).
+  var RELAY = relayAddress();
   var NAME_KEY = 'farpad-name';
   var OWNER_KEY = 'farpad-owner-key';
   var SEATS_KEY = 'farpad-seats';
@@ -38,6 +40,12 @@
   var REMOTE = 'remote';
   var LOCAL = 'local';
   var LOCAL_STROKE = 'local-stroke';
+
+  function relayAddress() {
+    var meta = document.querySelector('meta[name="farpad-relay"]');
+    var named = meta ? meta.getAttribute('content').trim().replace(/\/+$/, '') : '';
+    return /^https:\/\/[^/]+$/.test(named) ? named : location.origin;
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -206,11 +214,13 @@
   function loadQuota() {
     var quota = $('quota');
     quota.textContent = '';
+    delete quota.dataset.refused;
     fetch(RELAY + '/v1/stats')
       .then(function (r) {
         return r.json();
       })
       .then(function (stats) {
+        if (quota.dataset.refused) return;
         var owner = !!readJson(localStorage, OWNER_KEY, '');
         if (!stats.publicHosting) {
           quota.textContent = owner
@@ -229,6 +239,22 @@
       .catch(function () {
         quota.textContent = 'Could not reach this site\'s relay. Is it running?';
       });
+    // A relay elsewhere only accepts pads from the addresses it lists.
+    if (RELAY !== location.origin) {
+      fetch(RELAY + '/v1/info')
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (info) {
+          if (info.originAllowed === false) {
+            quota.dataset.refused = '1';
+            quota.textContent =
+              'The relay at ' + RELAY + ' does not accept pads from ' + location.origin +
+              ' yet: add it to the relay\'s ALLOWED_ORIGINS setting.';
+          }
+        })
+        .catch(function () {});
+    }
   }
 
   function localTime(iso) {
@@ -1513,6 +1539,12 @@
   }
 
   function boot() {
+    // _headers forbids framing, but GitHub Pages ignores that file, so refuse
+    // here too: a page inside someone else's frame could be overlaid.
+    if (window.top !== window.self) {
+      ended('Open Farpad in its own tab', 'This page does not work inside another website.');
+      return;
+    }
     if (!window.crypto || !window.crypto.subtle) {
       ended('This page needs a secure connection', 'Open it over https:// so your browser can do the encryption.');
       return;

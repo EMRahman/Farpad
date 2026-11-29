@@ -1,0 +1,56 @@
+# Publishes the website in public/ to GitHub Pages. GitHub only serves static
+# files, so the page is pointed at a Cloudflare relay (the Worker in this
+# repository). Set the repository variable FARPAD_RELAY to use another one,
+# and add this site's address (https://<owner>.github.io) to that relay's
+# ALLOWED_ORIGINS setting. See "GitHub Pages" in the README.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Point the site at the relay
+        env:
+          RELAY: ${{ vars.FARPAD_RELAY || 'https://farpad.ehsanr-web.workers.dev' }}
+        run: |
+          RELAY="${RELAY%/}"
+          case "$RELAY" in
+            https://*) ;;
+            *) echo "FARPAD_RELAY must start with https://" >&2; exit 1 ;;
+          esac
+          WS="wss://${RELAY#https://}"
+          cp -R public _site
+          rm -f _site/_headers   # Cloudflare-only; GitHub Pages ignores it
+          sed -i "s|<meta name=\"farpad-relay\" content=\"\" />|<meta name=\"farpad-relay\" content=\"$RELAY\" />|" _site/index.html
+          sed -i "s|connect-src 'self'|connect-src 'self' $RELAY $WS|" _site/index.html
+          grep -q "name=\"farpad-relay\" content=\"$RELAY\"" _site/index.html
+          grep -q "connect-src 'self' $RELAY $WS" _site/index.html
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -15,6 +15,9 @@ Farpad is a sibling of [Farboard](https://github.com/EMRahman/Farboard) and
 uses the same relay design, with chess replaced by a pad and a stronger
 handshake.
 
+**Use it:** <https://farpad.ehsanr-web.workers.dev> (Cloudflare), or
+<https://emrahman.github.io/Farpad/> (GitHub Pages, using the same relay).
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/EMRahman/Farpad)
 
 ## What it is for
@@ -152,6 +155,24 @@ pads, though anyone with an invite can join. See
 [`relay/README.md`](relay/README.md) for the limits and what they cost
 against the free plan.
 
+### GitHub Pages
+
+The site can also be served from GitHub Pages, with a Cloudflare Worker as
+its relay (GitHub only serves static files). `.github/workflows/pages.yml`
+publishes `public/` on every push to `main`, pointing the page at
+`https://farpad.ehsanr-web.workers.dev`, or at the repository variable
+`FARPAD_RELAY` if set.
+
+1. Repository → **Settings → Pages → Source: GitHub Actions**.
+2. On the relay Worker, set `ALLOWED_ORIGINS` to the Pages address without a
+   path, e.g. `https://emrahman.github.io`. Until then the home page says the
+   relay does not accept pads from that address.
+
+On Pages the page's code is served by GitHub, built from this repository,
+and the relay by Cloudflare. GitHub ignores `public/_headers`, so the Pages
+copy relies on the page's own Content-Security-Policy and refuses to run
+inside a frame.
+
 ## Layout
 
 ```
@@ -169,6 +190,7 @@ public/                     the website, served as static files
 relay/                      the Worker and its Durable Objects (Room, Budget)
 test/                       encryption, handshake and pad rule tests
 wrangler.jsonc              the Cloudflare Worker: site plus relay
+.github/workflows/pages.yml the GitHub Pages copy of the site
 ```
 
 There is no build step. The pages are plain scripts, and Yjs was bundled once
