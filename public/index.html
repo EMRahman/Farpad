@@ -6,10 +6,13 @@
     <meta name="theme-color" content="#14161a" />
     <meta name="referrer" content="no-referrer" />
     <!--
-      Everything, the relay included, comes from this site's own address.
-      No third-party scripts, fonts or analytics: the fewer parties that can
-      change what runs on this page, the fewer can read what you type in it.
+      Everything comes from this site's own address. No third-party scripts,
+      fonts or analytics: the fewer parties that can change what runs on this
+      page, the fewer can read what you type in it. The relay is this site too,
+      unless farpad-relay below names another (the GitHub Pages copy does: see
+      .github/workflows/pages.yml, which also adds it to connect-src).
     -->
+    <meta name="farpad-relay" content="" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; object-src 'none'"
