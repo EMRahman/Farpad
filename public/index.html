@@ -167,12 +167,16 @@
         </div>
       </section>
 
-      <div id="banner" class="banner" hidden role="status"></div>
+      <div id="banner" class="banner" hidden role="status">
+        <span id="bannerText" class="banner-text"></span>
+        <button id="bannerAction" class="linklike" type="button">Compare now</button>
+        <button id="bannerClose" class="banner-close" type="button" aria-label="Dismiss" title="Dismiss">×</button>
+      </div>
 
-      <nav class="tabs" role="tablist">
-        <button class="tab chat-tab" role="tab" data-tab="chat" type="button" aria-selected="true">Chat <span id="unread" class="badge" hidden></span></button>
-        <button class="tab" role="tab" data-tab="sketch" type="button" aria-selected="false">Sketch</button>
-        <button class="tab" role="tab" data-tab="text" type="button" aria-selected="false">Text</button>
+      <nav class="tabs" role="tablist" aria-label="Pad tools">
+        <button class="tab chat-tab" role="tab" data-tab="chat" type="button" aria-selected="true" aria-controls="chatPane">Chat <span id="unread" class="badge" hidden></span></button>
+        <button class="tab" role="tab" data-tab="sketch" type="button" aria-selected="false" aria-controls="sketchPane" tabindex="-1">Sketch</button>
+        <button class="tab" role="tab" data-tab="text" type="button" aria-selected="false" aria-controls="textPane" tabindex="-1">Text</button>
       </nav>
 
       <div class="panes">
@@ -201,10 +205,13 @@
           <div class="toolbar" id="sketchTools">
             <div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div>
             <div class="widths" id="widths" role="radiogroup" aria-label="Pen size"></div>
-            <button id="eraserBtn" class="btn small" type="button" aria-pressed="false">Eraser</button>
-            <button id="undoBtn" class="btn small" type="button">Undo</button>
-            <button id="clearBtn" class="btn small danger-ghost" type="button">Clear</button>
-            <button id="saveImgBtn" class="btn small" type="button">Save image</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button id="eraserBtn" class="btn small" type="button" aria-pressed="false" title="Eraser (E)">Eraser</button>
+            <button id="undoBtn" class="btn small" type="button" title="Undo your last stroke (Ctrl+Z)" disabled>Undo</button>
+            <button id="redoBtn" class="btn small" type="button" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button id="clearBtn" class="btn small danger-ghost" type="button" title="Clear the board for both of you">Clear</button>
+            <button id="saveImgBtn" class="btn small" type="button" title="Download the board as a PNG">Save image</button>
           </div>
           <div class="board-wrap" id="boardWrap">
             <canvas id="board" aria-label="Shared sketch board"></canvas>
