@@ -113,11 +113,13 @@
     show('ended');
   }
 
-  function copyText(text, done) {
+  /* `copied` runs only once the clipboard really holds the text. */
+  function copyText(text, done, copied) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
         function () {
           toast(done || 'Copied');
+          if (copied) copied();
         },
         function () {
           toast('Could not copy: select it and copy by hand');
@@ -1296,12 +1298,13 @@
 
     $('copyLinkBtn').addEventListener('click', function () {
       var btn = $('copyLinkBtn');
-      copyText($('inviteLink').value, 'Link copied. Send it only to the person you mean.');
-      btn.textContent = 'Copied ✓';
-      clearTimeout(btn.resetTimer);
-      btn.resetTimer = setTimeout(function () {
-        btn.textContent = 'Copy';
-      }, 2000);
+      copyText($('inviteLink').value, 'Link copied. Send it only to the person you mean.', function () {
+        btn.textContent = 'Copied ✓';
+        clearTimeout(btn.resetTimer);
+        btn.resetTimer = setTimeout(function () {
+          btn.textContent = 'Copy';
+        }, 2000);
+      });
     });
     $('inviteLink').addEventListener('focus', function () {
       $('inviteLink').select();
