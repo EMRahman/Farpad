@@ -41,5 +41,9 @@
   //   OWNER_KEY, PUBLIC_HOSTING, DAILY_ROOM_LIMIT, HOURLY_ROOMS_PER_NETWORK,
   //   ALLOWED_ORIGINS. See relay/README.md.
   "keep_vars": true,
-  "observability": { "enabled": true }
+
+  // Keep the app's own log lines (room-created / room-refused, counts only)
+  // but not a record of every request, which would include visitors' IP
+  // addresses. Farpad promises that nothing identifies anyone for long.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }
