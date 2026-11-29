@@ -1,5 +1,9 @@
 # Farpad
 
+<p align="center">
+  <img src="docs/splash.svg" alt="Farpad: a private, temporary pad for two. Chat, sketch and shared text, end-to-end encrypted, gone when you close it." width="100%" />
+</p>
+
 A private, temporary pad for two people: **chat**, a **shared sketch board**
 and a **shared text box**. Open it by link or QR code: no accounts and
 nothing to install. Everything is end-to-end encrypted, and nothing is kept
