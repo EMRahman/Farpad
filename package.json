@@ -1,14 +1,19 @@
 {
   "name": "farpad",
   "version": "1.0.0",
-  "description": "A private, temporary pad for two people: chat, a shared sketch board and a shared text box. Open by link or QR code, end-to-end encrypted, relayed through Cloudflare Durable Objects on the free plan.",
+  "description": "A private, temporary pad for two: chat, sketch and shared text. End-to-end encrypted, no accounts, gone when you close it.",
+  "homepage": "https://emrahman.github.io/Farpad/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EMRahman/Farpad.git"
+  },
   "private": true,
   "scripts": {
     "test": "node test/session.test.js && node test/padrules.test.js && node relay/test/rules.test.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
-  "keywords": ["chat", "whiteboard", "secure", "end-to-end encryption", "cloudflare", "durable objects", "yjs"],
+  "keywords": ["e2ee", "end-to-end-encryption", "privacy", "ephemeral", "chat", "whiteboard", "collaboration", "pastebin", "secret-sharing", "qr-code", "no-signup", "cloudflare-workers", "durable-objects", "yjs"],
   "license": "MIT",
   "devDependencies": {
     "wrangler": "^4.140.0"
