@@ -20,6 +20,7 @@
   --me: #0f766e;
   --me-ink: #ffffff;
   --them: #ecebe6;
+  --swatch-ring: rgba(0, 0, 0, 0.18);
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.04);
   color-scheme: light dark;
@@ -42,6 +43,7 @@
     --me: #2dd4bf;
     --me-ink: #062a26;
     --them: #262a31;
+    --swatch-ring: rgba(255, 255, 255, 0.35);
     --shadow: none;
   }
 }
@@ -106,7 +108,7 @@ h2 {
   touch-action: manipulation;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
@@ -155,8 +157,16 @@ textarea:focus-visible {
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
+}
+
+/* The first tap of a two-tap action (Leave, Clear): make the second count. */
+.btn.armed,
+.btn.ghost.armed {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
 }
 
 .linklike {
@@ -464,11 +474,46 @@ textarea {
 }
 
 .banner {
-  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 8px 8px 14px;
   background: var(--warn-bg);
   color: var(--warn);
   font-size: 0.9rem;
+}
+
+.banner-text {
+  flex: 1 1 16em;
+}
+
+.banner .linklike {
+  color: inherit;
+}
+
+.banner-close {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   cursor: pointer;
+  flex: none;
+}
+
+.banner-close:hover {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.banner-close:focus-visible,
+.linklike:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .tabs {
@@ -487,6 +532,10 @@ textarea {
   padding: 10px;
   cursor: pointer;
   border-bottom: 3px solid transparent;
+}
+
+.tab:hover {
+  color: var(--text);
 }
 
 .tab[aria-selected='true'] {
@@ -524,6 +573,16 @@ textarea {
     display: none;
   }
 
+  /* Chat has its own column, so the tabs only cover the other two. */
+  .tabs {
+    padding: 0 6px;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    padding: 10px 20px;
+  }
+
   .pane.chat {
     order: 2;
     flex: 0 0 340px;
@@ -544,6 +603,15 @@ textarea {
   gap: 8px;
 }
 
+.messages:empty::before {
+  content: 'No messages yet. Everything here is end-to-end encrypted and is wiped when you both leave.';
+  margin: auto;
+  max-width: 22em;
+  text-align: center;
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+
 .msg,
 .secret {
   max-width: 85%;
@@ -561,6 +629,20 @@ textarea {
   font-size: 0.75rem;
   color: var(--dim);
   margin: 0 6px 2px;
+}
+
+/* A run of messages from one side: one name label, bubbles closer together. */
+.msg.cont {
+  margin-top: -5px;
+}
+
+.msg.cont .from {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .msg .body {
@@ -668,11 +750,20 @@ textarea {
   gap: 4px;
 }
 
+.sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
 .swatch {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 2px solid var(--border);
+  border: 2px solid var(--panel);
+  /* A thin ring so dark ink still shows on a dark toolbar. */
+  box-shadow: 0 0 0 1px var(--swatch-ring);
   cursor: pointer;
   padding: 0;
 }
@@ -680,6 +771,11 @@ textarea {
 .swatch[aria-checked='true'] {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
+}
+
+.width:hover,
+.swatch:hover {
+  border-color: var(--accent);
 }
 
 .width {
@@ -714,7 +810,8 @@ textarea {
   flex: 1;
   min-height: 0;
   display: grid;
-  place-items: center;
+  /* Top-aligned, so on a tall phone screen the board sits under the tools. */
+  place-items: start center;
   padding: 8px;
   overflow: hidden;
 }
@@ -725,6 +822,10 @@ textarea {
   box-shadow: 0 0 0 1px var(--border);
   touch-action: none;
   cursor: crosshair;
+}
+
+#board.erasing {
+  cursor: cell;
 }
 
 /* ------------------------------------------------------------------ text */
@@ -769,4 +870,19 @@ textarea {
   font-size: 0.9rem;
   z-index: 10;
   text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  animation: toast-in 0.18s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
 }

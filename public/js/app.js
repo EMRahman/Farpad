@@ -414,7 +414,10 @@
     pad.peerLeft = !online && !!left;
     if (online) {
       pad.session.peerOnline();
-      if (!was) addNote(peerLabel() + ' is here');
+      if (!was) {
+        var here = addNote(peerLabel() + ' is here');
+        pad.hereNote = pad.current.peerName ? null : here;
+      }
       if (!$('invite').hidden) show('pad');
     } else {
       pad.session.peerOffline();
@@ -443,6 +446,8 @@
           var clean = R.cleanName(name);
           if (clean !== pad.current.peerName) {
             pad.current.peerName = clean;
+            if (pad.hereNote && clean) pad.hereNote.textContent = clean + ' is here';
+            pad.hereNote = null;
             saveCurrent();
             renderHeader();
           }
@@ -470,7 +475,7 @@
       if (changed && pad.everVerified) {
         showBanner('The safety code changed because one of you reloaded or reconnected. Compare the new one before sending anything sensitive.');
       } else if (!pad.everVerified) {
-        showBanner('Connected and encrypted. Compare the safety code (top right) to be sure nobody is in the middle.');
+        showBanner('Connected and encrypted. Compare the safety code to be sure nobody is in the middle.');
       }
     }
     renderHeader();
@@ -633,13 +638,38 @@
     var panel = $('verify');
     panel.hidden = open === undefined ? !panel.hidden : !open;
     $('codeBtn').setAttribute('aria-expanded', String(!panel.hidden));
+    // The panel says everything the banner does.
+    if (!panel.hidden) $('banner').hidden = true;
     renderVerify();
   }
 
   function showBanner(text) {
-    var b = $('banner');
-    b.textContent = text;
-    b.hidden = false;
+    $('bannerText').textContent = text;
+    $('banner').hidden = false;
+  }
+
+  /*
+   * A button that needs a second tap within 3 s, for things that can't be
+   * undone. Returns true on the second tap.
+   */
+  function armed(btn, label, prompt) {
+    if (btn.armedAt && Date.now() - btn.armedAt < 3000) {
+      clearTimeout(btn.armTimer);
+      btn.armedAt = 0;
+      btn.textContent = label;
+      btn.classList.remove('armed');
+      return true;
+    }
+    btn.armedAt = Date.now();
+    btn.textContent = prompt;
+    btn.classList.add('armed');
+    clearTimeout(btn.armTimer);
+    btn.armTimer = setTimeout(function () {
+      btn.armedAt = 0;
+      btn.textContent = label;
+      btn.classList.remove('armed');
+    }, 3000);
+    return false;
   }
 
   /* --------------------------------------------------------------- invite */
@@ -664,19 +694,9 @@
 
   /* ----------------------------------------------------------------- leave */
 
-  var leaveArmed = 0;
   function leave() {
     if (!pad) return;
-    if (Date.now() - leaveArmed > 3000) {
-      leaveArmed = Date.now();
-      $('leaveBtn').textContent = 'Tap again to leave';
-      setTimeout(function () {
-        $('leaveBtn').textContent = 'Leave';
-      }, 3000);
-      return;
-    }
-    leaveArmed = 0;
-    $('leaveBtn').textContent = 'Leave';
+    if (!armed($('leaveBtn'), 'Leave', 'Tap again to leave')) return;
     var roomId = pad.room.roomId;
     if (pad.client) pad.client.leave();
     dropSeat(roomId);
@@ -695,6 +715,7 @@
     activeTab = tab;
     document.querySelectorAll('.tab').forEach(function (b) {
       b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+      b.tabIndex = b.dataset.tab === tab ? 0 : -1;
     });
     document.querySelectorAll('.pane').forEach(function (p) {
       p.hidden = !(p.dataset.pane === tab || (wide.matches && p.dataset.pane === 'chat'));
@@ -730,6 +751,10 @@
     pad.strokes.observe(onStrokes);
     pad.text.observe(onText);
     pad.undo = new Y.UndoManager(pad.strokes, { trackedOrigins: new Set([LOCAL_STROKE]), captureTimeout: 0 });
+    ['stack-item-added', 'stack-item-popped', 'stack-cleared'].forEach(function (name) {
+      pad.undo.on(name, renderUndo);
+    });
+    renderUndo();
     $('messages').replaceChildren();
     $('banner').hidden = true;
     $('verify').hidden = true;
@@ -775,14 +800,20 @@
   }
 
   function addBubble(mine, text) {
-    var li = el('li', 'msg ' + (mine ? 'me' : 'them'));
+    var side = mine ? 'me' : 'them';
+    var li = el('li', 'msg ' + side);
+    // Consecutive messages from one side share a single name label.
+    var last = $('messages').lastElementChild;
+    if (last && last.classList.contains('msg') && last.classList.contains(side)) li.classList.add('cont');
     li.appendChild(el('span', 'from', mine ? 'You' : pad.current.peerName || 'Them'));
     li.appendChild(el('span', 'body', text));
     append(li);
   }
 
   function addNote(text) {
-    append(el('li', 'note', text));
+    var li = el('li', 'note', text);
+    append(li);
+    return li;
   }
 
   function sendChat(event) {
@@ -944,6 +975,7 @@
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', ['Black', 'Red', 'Blue', 'Green', 'Orange', 'Purple'][i] || 'Colour');
+      b.title = b.getAttribute('aria-label');
       b.dataset.color = String(i);
       b.style.background = color;
       b.addEventListener('click', function () {
@@ -959,6 +991,7 @@
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', ['Fine', 'Medium', 'Thick', 'Very thick'][i]);
+      b.title = b.getAttribute('aria-label') + ' pen';
       var dotEl = el('span', 'width-dot');
       dotEl.style.width = dotEl.style.height = Math.max(4, Math.min(22, w * 0.6)) + 'px';
       b.appendChild(dotEl);
@@ -979,14 +1012,26 @@
       b.setAttribute('aria-checked', String(i === board.width));
     });
     $('eraserBtn').setAttribute('aria-pressed', String(board.eraser));
+    $('board').classList.toggle('erasing', board.eraser);
+  }
+
+  function renderUndo() {
+    var u = pad && pad.undo;
+    $('undoBtn').disabled = !u || !u.undoStack.length;
+    $('redoBtn').disabled = !u || !u.redoStack.length;
   }
 
   function resizeBoard() {
     var wrap = $('boardWrap');
     var canvas = $('board');
     if (!wrap.clientWidth) return;
-    var maxW = wrap.clientWidth;
-    var maxH = wrap.clientHeight || maxW;
+    // clientWidth/Height include the padding; the board has to fit inside it.
+    var style = getComputedStyle(wrap);
+    var maxW = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    var maxH = wrap.clientHeight
+      ? wrap.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      : maxW;
+    if (maxW <= 0 || maxH <= 0) return;
     var scale = Math.min(maxW / R.BOARD.width, maxH / R.BOARD.height);
     var w = Math.floor(R.BOARD.width * scale);
     var h = Math.floor(R.BOARD.height * scale);
@@ -1156,19 +1201,9 @@
     redraw();
   }
 
-  var clearArmed = 0;
   function clearBoard() {
     if (!pad || !pad.strokes.length) return;
-    if (Date.now() - clearArmed > 3000) {
-      clearArmed = Date.now();
-      $('clearBtn').textContent = 'Tap again to clear for both';
-      setTimeout(function () {
-        $('clearBtn').textContent = 'Clear';
-      }, 3000);
-      return;
-    }
-    clearArmed = 0;
-    $('clearBtn').textContent = 'Clear';
+    if (!armed($('clearBtn'), 'Clear', 'Tap again to clear for both')) return;
     pad.doc.transact(function () {
       pad.strokes.delete(0, pad.strokes.length);
     }, LOCAL);
@@ -1245,6 +1280,9 @@
 
   function wire() {
     $('startBtn').addEventListener('click', startPad);
+    $('hostName').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) startPad();
+    });
     $('openLinkBtn').addEventListener('click', openPasted);
     $('pasteLink').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') openPasted();
@@ -1257,7 +1295,16 @@
     });
 
     $('copyLinkBtn').addEventListener('click', function () {
+      var btn = $('copyLinkBtn');
       copyText($('inviteLink').value, 'Link copied. Send it only to the person you mean.');
+      btn.textContent = 'Copied ✓';
+      clearTimeout(btn.resetTimer);
+      btn.resetTimer = setTimeout(function () {
+        btn.textContent = 'Copy';
+      }, 2000);
+    });
+    $('inviteLink').addEventListener('focus', function () {
+      $('inviteLink').select();
     });
     $('shareLinkBtn').addEventListener('click', function () {
       navigator.share({ title: 'Farpad', text: 'Join my Farpad', url: $('inviteLink').value }).catch(function () {});
@@ -1312,15 +1359,34 @@
     $('laterBtn').addEventListener('click', function () {
       toggleVerify(false);
     });
-    $('banner').addEventListener('click', function () {
+    $('bannerAction').addEventListener('click', function () {
       $('banner').hidden = true;
       if (pad && pad.secure) toggleVerify(true);
+    });
+    $('bannerClose').addEventListener('click', function () {
+      $('banner').hidden = true;
     });
 
     document.querySelectorAll('.tab').forEach(function (b) {
       b.addEventListener('click', function () {
         selectTab(b.dataset.tab);
       });
+    });
+    // Arrow keys move between the tabs that are showing, as in any tab list.
+    document.querySelector('.tabs').addEventListener('keydown', function (e) {
+      var step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      var shown = Array.prototype.filter.call(document.querySelectorAll('.tab'), function (b) {
+        return b.offsetParent !== null;
+      });
+      var at = shown.indexOf(document.activeElement);
+      var next = null;
+      if (step && at !== -1) next = shown[(at + step + shown.length) % shown.length];
+      else if (e.key === 'Home') next = shown[0];
+      else if (e.key === 'End') next = shown[shown.length - 1];
+      if (!next) return;
+      e.preventDefault();
+      selectTab(next.dataset.tab);
+      next.focus();
     });
     wide.addEventListener('change', function () {
       selectTab(activeTab);
@@ -1340,6 +1406,9 @@
       openSecretComposer(false);
     });
     $('secretForm').addEventListener('submit', sendSecret);
+    $('secretInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendSecret(e);
+    });
 
     var canvas = $('board');
     canvas.addEventListener('pointerdown', penDown);
@@ -1356,6 +1425,9 @@
     });
     $('undoBtn').addEventListener('click', function () {
       if (pad) pad.undo.undo();
+    });
+    $('redoBtn').addEventListener('click', function () {
+      if (pad) pad.undo.redo();
     });
     $('clearBtn').addEventListener('click', clearBoard);
     $('saveImgBtn').addEventListener('click', saveImage);
@@ -1384,12 +1456,42 @@
       area.classList.toggle('nowrap', !$('wrapToggle').checked);
     });
 
+    document.addEventListener('keydown', onKey);
+
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible' && chatVisible()) clearUnread();
     });
 
     // A link opened while the page is already up (pasted into the address bar).
     window.addEventListener('hashchange', readAddressBar);
+  }
+
+  /* Shortcuts inside the pad. Typing in a field is never intercepted. */
+  function onKey(e) {
+    if (!pad || $('pad').hidden || e.defaultPrevented || e.isComposing) return;
+    if (e.key === 'Escape') {
+      if (!$('secretForm').hidden) {
+        openSecretComposer(false);
+        $('chatInput').focus();
+      } else if (!$('verify').hidden) {
+        toggleVerify(false);
+        $('codeBtn').focus();
+      }
+      return;
+    }
+    var target = e.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    if ($('sketchPane').hidden) return;
+    var key = (e.key || '').toLowerCase();
+    var mod = e.metaKey || e.ctrlKey;
+    if (mod && !e.altKey && (key === 'z' || key === 'y')) {
+      e.preventDefault();
+      if (key === 'y' || e.shiftKey) pad.undo.redo();
+      else pad.undo.undo();
+    } else if (!mod && !e.altKey && key === 'e') {
+      board.eraser = !board.eraser;
+      renderTools();
+    }
   }
 
   /* Pick up an invite link, then wipe it from the address bar and history. */
